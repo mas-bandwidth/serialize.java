@@ -29,44 +29,65 @@ jobs:
   # through every ReadStream primitive and traps on a throw, an out of contract
   # value, or a refusal that breaks the refusal contract; the round trip traps
   # on any write/read asymmetry and on a measure that under-measures. The
-  # negative controls run first: the round trip target against a library with
+  # negative controls run beside them: the round trip target against a library with
   # one asymmetry planted (fuzz/serialize/fuzz/Sabotage.java), from an empty
   # corpus, must trap on it within the same 60 s budget, so a green smoke is a
   # fuzzer seen to go red. The hostile read has its own: the target against a
   # library with one read refusal off by one must trap on it, and the hostile
   # read runs a second time with assertions off, the release shape. .github/workflows/nightly-fuzz.yml runs the long
-  # version with a cumulative corpus.
-  fuzz:
-    name: fuzz (Jazzer)
+  # version with a cumulative corpus. Each of the five runs is its own job, so
+  # they run at the same time and none is long.
+  fuzz-run:
+    name: fuzz ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: negative control (a planted asymmetry must be caught within 60 s)
+            id: control
+            target: fuzz-control
+          - name: negative control (a planted read defect must be caught within 60 s)
+            id: read-control
+            target: fuzz-read-control
+          - name: hostile read
+            id: read
+            target: fuzz-read
+          # the release shape: every read refusal is a check, never an assert, so
+          # the hostile read must hold with assertions off too
+          - name: hostile read (assertions off)
+            id: read-da
+            target: fuzz-read FUZZ_DA=1
+          - name: round trip
+            id: roundtrip
+            target: fuzz-roundtrip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-      - name: Negative control (a planted asymmetry must be caught within 60 s)
-        run: make fuzz-control JDK_HOME="$JAVA_HOME" FUZZ_TIME=60
-      - name: Negative control (a planted read defect must be caught within 60 s)
-        run: make fuzz-read-control JDK_HOME="$JAVA_HOME" FUZZ_TIME=60
-      - name: Fuzz hostile read
-        run: make fuzz-read JDK_HOME="$JAVA_HOME" FUZZ_TIME=60
-      # the release shape: every read refusal is a check, never an assert, so
-      # the hostile read must hold with assertions off too
-      - name: Fuzz hostile read (assertions off)
-        run: make fuzz-read JDK_HOME="$JAVA_HOME" FUZZ_TIME=60 FUZZ_DA=1
-      - name: Fuzz round trip
-        run: make fuzz-roundtrip JDK_HOME="$JAVA_HOME" FUZZ_TIME=60
+      - name: Fuzz
+        run: make ${{ matrix.target }} JDK_HOME="$JAVA_HOME" FUZZ_TIME=60
       - name: Upload crash reproducers
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: fuzz-crashes
+          name: fuzz-crashes-${{ matrix.id }}
           path: |
             fuzz-artifacts
             build/fuzz-control
             build/fuzz-read-control
           if-no-files-found: ignore
+
+  # one check for the five: green only when every one of them passed
+  fuzz:
+    name: fuzz (Jazzer)
+    needs: fuzz-run
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ needs.fuzz-run.result }}" = success
 
   spec-sync:
     name: STANDARD.md and the corpus match upstream
@@ -156,7 +177,7 @@ jobs:
     name: interop with the C++ reference
     runs-on: ubuntu-latest
     env:
-      SERIALIZE_REF: v2.1.4
+      SERIALIZE_REF: v2.3.0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

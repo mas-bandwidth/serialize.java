@@ -633,11 +633,9 @@ public final class ReadStream implements BitStream
                 {
                     return fail( Refusal.PAST_END );
                 }
+                // every pattern of the payload is a difference in the tier's range, so
+                // none is refused for its own value; only the reconstruction is judged
                 int unsignedValue = reader.readBits( bits );
-                if ( Integer.compareUnsigned( unsignedValue, tierMax - tierMin ) > 0 )
-                {
-                    return fail( Refusal.VALUE_OUT_OF_RANGE );
-                }
                 long difference = Integer.toUnsignedLong( unsignedValue ) + tierMin;
                 return acceptIntRelative( previous, previous + difference, current );
             }
@@ -656,7 +654,7 @@ public final class ReadStream implements BitStream
         // value_out_of_range whatever its difference; then a difference a
         // bounded tier carries is a second encoding of its value. Both in a
         // long, which cannot wrap.
-        if ( absolute <= Integer.MAX_VALUE && absolute > previous && absolute - previous <= 69914 )
+        if ( absolute <= Integer.MAX_VALUE && absolute > previous && absolute - previous <= 69909 )
         {
             return fail( Refusal.NON_CANONICAL );
         }
@@ -681,8 +679,10 @@ public final class ReadStream implements BitStream
         return true;
     }
 
-    static final int[] RELATIVE_TIER_MIN = { 2, 7, 24, 281, 4378 };
-    static final int[] RELATIVE_TIER_MAX = { 6, 23, 280, 4377, 69914 };
+    // STANDARD.md, "int_relative": each bounded tier holds exactly a power of two
+    // values, so its payload is as wide as it needs to be
+    static final int[] RELATIVE_TIER_MIN = { 2, 6, 22, 278, 4374 };
+    static final int[] RELATIVE_TIER_MAX = { 5, 21, 277, 4373, 69909 };
 
     @Override
     public boolean serializeFixed( LongRef value, int integerBits, int fractionBits, long minUnits, long maxUnits )

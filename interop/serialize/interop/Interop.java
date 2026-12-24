@@ -150,12 +150,12 @@ public final class Interop
     private static final int[] RELATIVE_CURRENT =
     {
         1,              // one-bit
-        2, 6,           // bounded-3, both ends
-        7, 23,          // bounded-5
-        24, 280,        // bounded-9
-        281, 4377,      // bounded-13
-        4378, 69914,    // bounded-17
-        69915,          // absolute, at its smallest difference
+        2, 5,           // bounded-2, both ends
+        6, 21,          // bounded-4
+        22, 277,        // bounded-8
+        278, 4373,      // bounded-12
+        4374, 69909,    // bounded-16
+        69910,          // absolute, at its smallest difference
         2147483647,     // one-bit, at the top of the domain
         2147483647,     // absolute, at the top of the domain
     };

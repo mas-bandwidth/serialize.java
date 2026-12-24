@@ -17,18 +17,18 @@ final class IntRelativeTests
             // { difference, expected bits on the wire }
             int[][] cases = {
                 { 1, 1 },                   // the one-bit tier
-                { 2, 2 + 3 },               // 2–6: two flags + 3 bits
-                { 6, 2 + 3 },
-                { 7, 3 + 5 },               // 7–23: three flags + 5 bits
-                { 23, 3 + 5 },
-                { 24, 4 + 9 },              // 24–280: four flags + 9 bits
-                { 280, 4 + 9 },
-                { 281, 5 + 13 },            // 281–4377: five flags + 13 bits
-                { 2000, 5 + 13 },           // the golden battery's twelve-bit bucket
-                { 4377, 5 + 13 },
-                { 4378, 6 + 17 },           // 4378–69914: six flags + 17 bits
-                { 69914, 6 + 17 },
-                { 69915, 6 + 32 },          // the fallback: six flags + current as raw 32
+                { 2, 2 + 2 },               // 2–5: two flags + 2 bits
+                { 5, 2 + 2 },
+                { 6, 3 + 4 },               // 6–21: three flags + 4 bits
+                { 21, 3 + 4 },
+                { 22, 4 + 8 },              // 22–277: four flags + 8 bits
+                { 277, 4 + 8 },
+                { 278, 5 + 12 },            // 278–4373: five flags + 12 bits
+                { 2000, 5 + 12 },           // the golden battery's twelve-bit bucket
+                { 4373, 5 + 12 },
+                { 4374, 6 + 16 },           // 4374–69909: six flags + 16 bits
+                { 69909, 6 + 16 },
+                { 69910, 6 + 32 },          // the fallback: six flags + current as raw 32
                 { 100000, 6 + 32 },
             };
             for ( int[] c : cases )
@@ -134,8 +134,8 @@ final class IntRelativeTests
             // { previous, current carried in the absolute tier, the reason a reader must give, or null to accept }
             Object[][] cases = {
                 { 100, 101L, Refusal.NON_CANONICAL },                       // a difference of one: the one-bit tier's
-                { 100, 100L + 69914, Refusal.NON_CANONICAL },               // the last bounded difference
-                { 100, 100L + 69915, null },                                // the first absolute difference
+                { 100, 100L + 69909, Refusal.NON_CANONICAL },               // the last bounded difference
+                { 100, 100L + 69910, null },                                // the first absolute difference
                 { 0, (long) Integer.MAX_VALUE, null },                      // the domain, end to end
                 // the domain and ordering rule comes first: past the domain is
                 // value_out_of_range whatever the difference, which a reader that
@@ -173,16 +173,59 @@ final class IntRelativeTests
             }
         } );
 
-        test( "intRelative: a doctored tier payload out of range refuses", () -> {
-            byte[] buffer = new byte[8 + 8];
-            WriteStream writer = new WriteStream( buffer, 8 );
-            check( writer.serializeBits( new IntRef( 0b10 ), 2 ) );         // flags: not one-bit, then the 2–6 tier
-            check( writer.serializeBits( new IntRef( 7 ), 3 ) );            // payload 7 > span of [2,6]
-            writer.flush();
+        test( "intRelative: every difference to the first absolute one costs exactly its tier's width", () -> {
+            // STANDARD.md, "int_relative": each bounded tier holds exactly a power of two values, so its
+            // payload wastes no bit. One value too many in any tier costs that tier a bit (format 2.0 did,
+            // in all five), and one too few moves its neighbour, so either goes red here.
+            // { the tier's last difference, its bits on the wire }
+            int[][] tiers = { { 1, 1 }, { 5, 4 }, { 21, 7 }, { 277, 12 }, { 4373, 17 }, { 69909, 22 }, { 69910, 38 } };
+            int previous = 1000;
+            int tier = 0;
+            for ( int difference = 1; difference <= 69910; difference++ )
+            {
+                if ( difference > tiers[tier][0] )
+                {
+                    tier++;
+                }
+                int bits = tiers[tier][1];
+                int current = previous + difference;
 
-            ReadStream reader = new ReadStream( buffer, 8 );
-            IntRef current = new IntRef();
-            check( !reader.serializeIntRelative( 100, current ), "out-of-range tier payload refused" );
+                byte[] buffer = new byte[16];
+                WriteStream writer = new WriteStream( buffer, 8 );
+                check( writer.serializeIntRelative( previous, new IntRef( current ) ) );
+                writer.flush();
+                checkEqual( writer.getBitsProcessed(), bits, "bits written for difference " + difference );
+
+                MeasureStream measure = new MeasureStream();
+                check( measure.serializeIntRelative( previous, new IntRef( current ) ) );
+                checkEqual( measure.getBitsProcessed(), bits, "bits measured for difference " + difference );
+
+                ReadStream reader = new ReadStream( buffer, (int) writer.getBytesProcessed() );
+                IntRef readBack = new IntRef();
+                check( reader.serializeIntRelative( previous, readBack ), "difference " + difference + " reads" );
+                checkEqual( readBack.value, current, "round trip difference " + difference );
+                check( reader.serializeEnd(), "the end after difference " + difference );
+            }
+            checkEqual( tier, 6, "every tier was reached" );
+        } );
+
+        test( "intRelative: a tier's payload with every bit set is its last difference", () -> {
+            // each bounded tier fills its payload width, so no payload pattern is refused for its own value
+            int[][] tiers = { { 2, 2, 5 }, { 3, 4, 21 }, { 4, 8, 277 }, { 5, 12, 4373 }, { 6, 16, 69909 } };
+            for ( int[] t : tiers )
+            {
+                byte[] buffer = new byte[8 + 8];
+                WriteStream writer = new WriteStream( buffer, 8 );
+                check( writer.serializeBits( new IntRef( 1 << ( t[0] - 1 ) ), t[0] ) );     // the flags: zeros, then this tier's one
+                check( writer.serializeBits( new IntRef( ( 1 << t[1] ) - 1 ), t[1] ) );     // the payload, all ones
+                writer.flush();
+
+                ReadStream reader = new ReadStream( buffer, (int) writer.getBytesProcessed() );
+                IntRef current = new IntRef();
+                check( reader.serializeIntRelative( 100, current ), "the all ones payload of " + t[1] + " bits accepted" );
+                checkEqual( current.value, 100 + t[2], "it is the tier's last difference" );
+                check( reader.serializeEnd(), "and ends the stream" );
+            }
         } );
 
         test( "intRelative: truncated refuses at every stage", () -> {
