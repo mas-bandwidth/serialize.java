@@ -25,7 +25,7 @@ and many other languages from one definition of your data. The code it
 generates for Java carries its own bit reader and writer, so it does not
 need this library.
 
-Version 2.2.0 (`SerializeUtil.VERSION`), implementing format 2.1. Format 2.1 changed
+Version 2.2.1 (`SerializeUtil.VERSION`), implementing format 2.1. Format 2.1 changed
 `int_relative` only: releases before 2.2.0 carry format 2.0, and the two misread each
 other's `serializeIntRelative` fields, so upgrade both ends together.
 

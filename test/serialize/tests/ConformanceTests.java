@@ -242,6 +242,14 @@ public final class ConformanceTests
             check( !files.isEmpty(), "no vector files under " + CORPUS.toAbsolutePath() );
         } );
 
+        // the nightly differential's generated sequences refuse before a byte block; no committed vector does
+        test( "conformance: a byte block after a refusal renders as unread", () -> {
+            Step step = new Step();
+            step.kind = Kind.BYTES;
+            step.width = 7;
+            check( renderStepValue( step ).equals( "unread" ), "an unread byte block must not be indexed" );
+        } );
+
         for ( Path file : files )
         {
             String fileName = file.getFileName().toString();
@@ -721,7 +729,8 @@ public final class ConformanceTests
             case BOOL:
                 return step.booleanValue ? "true" : "false";
             case BYTES:
-                return hexBytes( step.buffer, step.width );
+                // a refusal before this step leaves the block unread and its buffer unallocated
+                return step.buffer.length < step.width ? "unread" : hexBytes( step.buffer, step.width );
             case STRING:
             {
                 byte[] utf8 = step.text.getBytes( StandardCharsets.UTF_8 );
@@ -1222,6 +1231,7 @@ public final class ConformanceTests
                 step.bits = SENTINEL_BITS;
                 step.number = SENTINEL_NUMBER;
                 step.booleanValue = true;       // a refused bool read must leave this alone
+                step.buffer = new byte[0];      // allocated by the read itself, so a block no read reached is seen as unread
                 step.text = "";
             }
 
