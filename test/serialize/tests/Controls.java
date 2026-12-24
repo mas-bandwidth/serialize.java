@@ -107,8 +107,9 @@ public final class Controls
                 "            if ( value != 0 )",
                 "            if ( value == 0xFFFFFFFF )" + DELETED ) ),
 
-        // a ranged int's two rules, at both of its sites: the int operation, and
-        // the bounded tiers of int_relative, whose payloads are ranged ints
+        // a ranged int's two rules. The reconstruction has two sites, the int
+        // operation and the bounded tiers of int_relative; the range has one, because
+        // each of those tiers holds a power of two values and refuses no payload
         new Control( "ranged-reconstruction", "a ranged int decodes to its offset plus min",
             read( "        // add in the unsigned domain: wraps when the range is wider than 2^31\n"
                 + "        value.value = unsignedValue + min;",
@@ -119,9 +120,7 @@ public final class Controls
         new Control( "ranged-range", "a ranged int whose offset is past the span is refused",
             // the widened right hand side is at least 0xFFFFFFFF and the offset is at most 0xFFFFFFFF
             read( "        if ( Integer.compareUnsigned( unsignedValue, max - min ) > 0 )",
-                  "        if ( Integer.toUnsignedLong( unsignedValue ) > Integer.toUnsignedLong( max - min ) + 0xFFFFFFFFL )" + DELETED ),
-            read( "                if ( Integer.compareUnsigned( unsignedValue, tierMax - tierMin ) > 0 )",
-                  "                if ( Integer.toUnsignedLong( unsignedValue ) > Integer.toUnsignedLong( tierMax - tierMin ) + 0xFFFFFFFFL )" + DELETED ) ),
+                  "        if ( Integer.toUnsignedLong( unsignedValue ) > Integer.toUnsignedLong( max - min ) + 0xFFFFFFFFL )" + DELETED ) ),
 
         // the degenerate fixed point field consumes no bits and would otherwise
         // always succeed; both storage widths are sabotaged
@@ -164,8 +163,8 @@ public final class Controls
                   "            if ( padding == 0xFFFFFFFF )" + DELETED ) ),
 
         new Control( "int-relative-canonical", "the absolute tier refuses a difference a bounded tier carries",
-            read( "        if ( absolute <= Integer.MAX_VALUE && absolute > previous && absolute - previous <= 69914 )",
-                  "        if ( absolute <= Integer.MAX_VALUE && absolute > previous && absolute - previous <= 69914 && absolute < 0 )" + DELETED ) ),
+            read( "        if ( absolute <= Integer.MAX_VALUE && absolute > previous && absolute - previous <= 69909 )",
+                  "        if ( absolute <= Integer.MAX_VALUE && absolute > previous && absolute - previous <= 69909 && absolute < 0 )" + DELETED ) ),
 
         new Control( "string-embedded-nul", "a string read refuses a zero byte among its payload",
             read( "            if ( utf8[i] == 0 )",

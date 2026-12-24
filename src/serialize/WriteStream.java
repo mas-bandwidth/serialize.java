@@ -388,43 +388,43 @@ public final class WriteStream implements BitStream
             return true;
         }
 
-        boolean twoBits = Integer.compareUnsigned( difference, 6 ) <= 0;
+        boolean twoBits = Integer.compareUnsigned( difference, 5 ) <= 0;
         writer.writeBits( twoBits ? 1 : 0, 1 );
         if ( twoBits )
         {
-            writeInt( difference, 2, 6 );
+            writeInt( difference, 2, 5 );
             return true;
         }
 
-        boolean fourBits = Integer.compareUnsigned( difference, 23 ) <= 0;
+        boolean fourBits = Integer.compareUnsigned( difference, 21 ) <= 0;
         writer.writeBits( fourBits ? 1 : 0, 1 );
         if ( fourBits )
         {
-            writeInt( difference, 7, 23 );
+            writeInt( difference, 6, 21 );
             return true;
         }
 
-        boolean eightBits = Integer.compareUnsigned( difference, 280 ) <= 0;
+        boolean eightBits = Integer.compareUnsigned( difference, 277 ) <= 0;
         writer.writeBits( eightBits ? 1 : 0, 1 );
         if ( eightBits )
         {
-            writeInt( difference, 24, 280 );
+            writeInt( difference, 22, 277 );
             return true;
         }
 
-        boolean twelveBits = Integer.compareUnsigned( difference, 4377 ) <= 0;
+        boolean twelveBits = Integer.compareUnsigned( difference, 4373 ) <= 0;
         writer.writeBits( twelveBits ? 1 : 0, 1 );
         if ( twelveBits )
         {
-            writeInt( difference, 281, 4377 );
+            writeInt( difference, 278, 4373 );
             return true;
         }
 
-        boolean sixteenBits = Integer.compareUnsigned( difference, 69914 ) <= 0;
+        boolean sixteenBits = Integer.compareUnsigned( difference, 69909 ) <= 0;
         writer.writeBits( sixteenBits ? 1 : 0, 1 );
         if ( sixteenBits )
         {
-            writeInt( difference, 4378, 69914 );
+            writeInt( difference, 4374, 69909 );
             return true;
         }
 

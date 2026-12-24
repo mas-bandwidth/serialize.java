@@ -480,7 +480,7 @@ sequences — sequence numbers, ack chains. **The domain is `0` to
 `2^31 - 1` inclusive**, and both `previous` and `current` lie in it.
 `current > previous` always, no wrapping: a caller with a wrapping
 counter unwraps it before serializing. A difference of 1 costs a single
-bit; small differences ride payload tiers of 5/8/13/18/23 bits; past the
+bit; small differences ride payload tiers of 4/7/12/17/22 bits; past the
 ladder, six zero flags carry `current` itself as 32 raw bits. The writer
 takes the first tier that fits, and that is the only encoding.
 
@@ -489,7 +489,7 @@ tier, and refuses the read unless the result lies in the domain and
 strictly exceeds `previous` — the absolute tier's 32 raw bits are
 unsigned, so a value with the top bit set is outside the domain and is
 refused, as `value_out_of_range`. Then the absolute tier is held to the
-same canonical rule: carrying a `current` no more than 69914 above
+same canonical rule: carrying a `current` no more than 69909 above
 `previous`, a difference a bounded tier would have taken, it is refused
 as `non_canonical`. A refused read is terminal and leaves the holder
 cell untouched.
